@@ -19,6 +19,7 @@ failure so Claude Code is never blocked.
 | Hook              | Script              | Behavior                                                            |
 |-------------------|---------------------|---------------------------------------------------------------------|
 | `SessionStart`    | `scripts/wake.sh`   | `positronic_ai wake --json` — prints the brief to stdout            |
+| `SessionStart`    | `scripts/remind.sh` | compact-mode reminder (matcher `compact`)                          |
 | `UserPromptSubmit`| `scripts/ingest.sh` | extracts `prompt` → `positronic_ai ingest ... --role user --dedup`   |
 | `PreCompact`      | `scripts/compact.sh`| `positronic_ai prune --json` + `consolidate "session compacted"`     |
 | `Stop`            | `scripts/stop.sh`   | `positronic_ai ingest "last_assistant_message" --role assistant` (falls back to a `consolidate "turn boundary"` marker when the payload has no text) |
@@ -58,6 +59,8 @@ positronic config prune_every 1000
 ```
 
 (`0` disables either.)
+
+**New PAI verbs available to skills** (not hooks): `query --object/--range/--describe`, `ingest-log --schema --file`, `init --from-db`, `prune --axis wall`. See the [agent-interface README](https://github.com/ShingWong/positronic-agent-interface).
 
 **Dedup.** `ingest.sh` passes `--dedup`, so a repeated user prompt is skipped
 (string-compare against the last episode) instead of re-ingesting itself into
@@ -101,7 +104,8 @@ plugin via Claude Code's plugin mechanism pointing at the repo root containing
 positronic-claude-code-plugin/
   .claude-plugin/plugin.json      # manifest (name, version, license)
   hooks/hooks.json                # lifecycle hooks
-  scripts/                        # hook handlers (shell, chmod +x)
+  scripts/                        # hook handlers (shell, chmod +x), incl. remind.sh
+  commands/ skills/               # slash commands, agent skills
   tests/hooks_smoke.sh            # smoke test
   LICENSE  README.md  AGENTS.md  .gitignore
 ```
