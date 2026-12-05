@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial
+# Copyright (C) 2026 Shing Wong
 name: ci
 on:
   push:
@@ -16,5 +18,9 @@ jobs:
         with:
           python-version: '3.12'
       - run: pip install "git+https://github.com/ShingWong/positronic-agent-interface.git"
+      - run: python3 -m unittest discover -s tests -p 'test_*.py'
       - run: bash tests/hooks_smoke.sh
       - run: bash tests/test_compact_marker.sh
+      - run: python3 -m json.tool .claude-plugin/plugin.json >/dev/null
+      - run: python3 -m json.tool .claude-plugin/marketplace.json >/dev/null
+      - run: python3 -m json.tool hooks/hooks.json >/dev/null

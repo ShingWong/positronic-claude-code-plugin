@@ -1,0 +1,16 @@
+{
+  "name": "positronic",
+  "description": "Federated, polytemporal memory for Claude Code, backed by the local positronic_ai brain.",
+  "owner": {
+    "name": "Shing Wong",
+    "url": "https://positronic-ai.us"
+  },
+  "plugins": [
+    {
+      "name": "positronic",
+      "source": "./",
+      "description": "Federated, polytemporal memory for Claude Code — lifecycle hooks, skills, and the positronic_ai brain.",
+      "version": "0.2.0"
+    }
+  ]
+}

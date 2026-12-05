@@ -1,7 +1,20 @@
 {
   "name": "positronic",
-  "version": "0.1.0",
-  "description": "Polytemporal memory for Claude Code — hooks + CLI (positronic_ai)",
-  "author": { "name": "Shing Wong" },
-  "license": "AGPL-3.0-or-later OR LicenseRef-Commercial"
+  "displayName": "Positronic Memory",
+  "version": "0.2.0",
+  "description": "Federated, polytemporal memory for Claude Code — lifecycle hooks, skills, and the positronic_ai brain.",
+  "author": {
+    "name": "Shing Wong",
+    "url": "https://positronic-ai.us"
+  },
+  "homepage": "https://positronic-ai.us",
+  "repository": "https://github.com/ShingWong/positronic-claude-code-plugin",
+  "license": "AGPL-3.0-or-later OR LicenseRef-Commercial",
+  "keywords": [
+    "memory",
+    "sqlite",
+    "local-first",
+    "hooks",
+    "skills"
+  ]
 }

@@ -1,6 +1,9 @@
 ---
 name: memory
-description: Use when you need prior context, facts, or long-term continuity — query the positronic brain before guessing.
+description: >-
+  Query the local positronic brain before re-deriving project context, past
+  decisions, or entity history from files. Use whenever prior session facts or
+  long-term continuity are needed.
 ---
 
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial -->
@@ -8,16 +11,29 @@ description: Use when you need prior context, facts, or long-term continuity —
 
 # Memory — consult the positronic brain
 
-Before guessing about prior context, past facts, or long-term continuity, query
-the local brain. It lives per-project at `.positronic/` and is written for you
-automatically — no manual ingest needed.
+Query the local project brain (`.positronic/`) before scanning files from
+scratch. The plugin hooks capture user prompts and assistant replies
+automatically, so retrieval is fast and already populated.
 
-Run from the project root:
+## Core commands
 
-- `python3 -m positronic_ai recall "<topic>" --json` — fuzzy recall of memories matching a topic across all federated brains.
-- `python3 -m positronic_ai query "<text>" --json` — text search over a brain's episodes.
-- `python3 -m positronic_ai ask "<object>" --json` — dossier for a named object (canonical name, kind, sightings joined to episodes).
+Run from the project root (use `positronic` when the CLI is installed, or
+`python3 -m positronic_ai`):
 
-The lifecycle is automatic via hooks: prompts are ingested as they arrive,
-pruning runs on compaction, and consolidation runs at session boundaries. If a
-query returns nothing useful, say so plainly — do not fabricate continuity.
+- **Distilled summaries first:**
+  `python3 -m positronic_ai recall "<topic>" --consolidation only --json`
+- **Full fuzzy recall across federated brains:**
+  `python3 -m positronic_ai recall "<topic>" --json`
+- **Entity dossier (polytemporal sighting timeline):**
+  `python3 -m positronic_ai ask "<object>" --json`
+- **Direct search or SQL audit:**
+  `python3 -m positronic_ai query "<text>" --k 8 --json`
+
+## Guidance
+
+- `recall` returns live matches plus an `object` digest when the cue matches a
+  tracked entity. When the digest is not enough, run `ask "<object>"` to inspect
+  every sighting by `tau` and `wall`.
+- Cite the recalled `tau` when referencing a past decision.
+- If recall returns no relevant matches, say so plainly and fall back to
+  reading files normally. Never fabricate continuity.

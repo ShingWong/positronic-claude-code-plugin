@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# =====================================================================
+# Project Positronic — Polytemporal Cognitive Engram Memory Substrate
+# Copyright (C) 2026 Shing Wong. All Rights Reserved.
+# =====================================================================
+# SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial
+# `positronic` CLI wrapper bundled with the Claude Code plugin. Forwards every
+# verb to PAI so skills and users have one stable command name.
+set -euo pipefail
+
+resolve_python() {
+  if [ -n "${POSITRONIC_PYTHON:-}" ]; then
+    printf '%s\n' "$POSITRONIC_PYTHON"
+    return 0
+  fi
+  if [ -x "$HOME/.local/share/positronic/venv/bin/python3" ]; then
+    printf '%s\n' "$HOME/.local/share/positronic/venv/bin/python3"
+    return 0
+  fi
+  if command -v python3 >/dev/null 2>&1; then
+    command -v python3
+    return 0
+  fi
+  return 1
+}
+
+if ! PYTHON_BIN="$(resolve_python)"; then
+  printf 'positronic: python3 not found\n' >&2
+  exit 127
+fi
+
+exec "$PYTHON_BIN" -m positronic_ai "$@"

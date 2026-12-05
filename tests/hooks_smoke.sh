@@ -3,34 +3,59 @@
 # Project Positronic — Polytemporal Cognitive Engram Memory Substrate
 # Copyright (C) 2026 Shing Wong. All Rights Reserved.
 # =====================================================================
-# This program is DUAL-LICENSED. You may redistribute and/or modify it 
-# under the terms of the GNU Affero General Public License as published by the 
-# Free Software Foundation, either version 3 of the License, or (at your 
-# option) any later version.
-#
-# Alternatively, commercial entities, multi-tenant instances, and Managed 
-# Service Providers (MSPs) may utilize this program under a separate, 
-# proprietary Commercial License Waiver issued directly by the copyright 
-# holder, completely exempt from the network-use copyleft restrictions of 
-# the AGPLv3 Section 13.
-#
-# This program is distributed in the hope that it will be useful, but 
-# WITHOUT ANY WARRANTY; without even the implied warranty of 
-# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU 
-# Affero General Public License for more details.
-#
-# You should have received a copy of the GNU Affero General Public License 
-# along with this program. If not, see <https://gnu.org>.
-# =====================================================================
+# SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial
+# Smoke-test every Claude Code hook entry point. The hooks fail open, so this
+# test asserts exit 0, valid JSON where output is expected, and the manifest.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-printf '{"prompt":"hello memory"}' | bash "$ROOT/scripts/ingest.sh"
-printf '{"session_id":"s1"}' | bash "$ROOT/scripts/wake.sh" | grep -q "brief\|positronic" || true
-printf '{}' | bash "$ROOT/scripts/compact.sh"
-printf '{}' | bash "$ROOT/scripts/stop.sh"
-# remind.sh: silent on non-compact sources, additionalContext JSON on compact
-[ -z "$(printf '{"source":"startup"}' | bash "$ROOT/scripts/remind.sh")" ]
-printf '{"source":"compact"}' | bash "$ROOT/scripts/remind.sh" | grep -q "additionalContext" \
-  && grep -q "compact" "$ROOT/hooks/hooks.json" \
-  && python3 -c "import json;json.load(open('$ROOT/hooks/hooks.json'))"
+TMP="$(mktemp -d)"
+trap 'rm -rf "$TMP"' EXIT
+
+export HOME="$TMP/home"
+export POSITRONIC_CACHE_DIR="$TMP/cache"
+export POSITRONIC_PYTHON="${POSITRONIC_PYTHON:-python3}"
+mkdir -p "$HOME"
+PROJECT="$TMP/project"
+mkdir -p "$PROJECT/.positronic"
+cat > "$PROJECT/.positronic/config.json" <<'JSON'
+{
+  "brains": {"test": {"profile": "balanced", "embed": "lexical"}},
+  "live": true,
+  "capture_user": true
+}
+JSON
+
+run_hook() {
+  local script="$1" payload="$2"
+  ( cd "$PROJECT" && printf '%s' "$payload" | bash "$ROOT/scripts/$script" >"$TMP/out" 2>"$TMP/err" )
+}
+
+# Every hook exits 0 even when PAI or a brain database is absent.
+run_hook wake.sh '{"session_id":"s1","source":"startup","cwd":"'"$PROJECT"'"}'
+run_hook ingest.sh '{"session_id":"s1","prompt":"hello memory","cwd":"'"$PROJECT"'"}'
+run_hook compact.sh '{"session_id":"s1","trigger":"manual","cwd":"'"$PROJECT"'"}'
+run_hook post_compact.sh '{"session_id":"s1","compact_summary":"test summary","cwd":"'"$PROJECT"'"}'
+run_hook stop.sh '{"session_id":"s1","last_assistant_message":"done","cwd":"'"$PROJECT"'"}'
+run_hook subagent_stop.sh '{"session_id":"s1","agent_type":"Explore","agent_id":"a1","last_assistant_message":"found","cwd":"'"$PROJECT"'"}'
+
+# PreCompact prints plain-text instructions (used as compaction guidance).
+run_hook compact.sh '{"session_id":"s1","cwd":"'"$PROJECT"'"}'
+grep -q "positronic-first" "$TMP/out"
+
+# remind.sh is silent unless source=compact, then emits valid JSON.
+run_hook remind.sh '{"source":"startup"}'
+[ ! -s "$TMP/out" ]
+run_hook remind.sh '{"source":"compact"}'
+python3 -c "import json,sys; d=json.load(open('$TMP/out')); assert 'additionalContext' in d['hookSpecificOutput']"
+
+# Manifest sanity: new hooks are present and the JSON parses.
+python3 - "$ROOT/hooks/hooks.json" <<'PY'
+import json, sys
+hooks = json.load(open(sys.argv[1]))["hooks"]
+for name in ("SessionStart", "UserPromptSubmit", "PreCompact", "PostCompact", "Stop", "SubagentStop"):
+    assert name in hooks, name
+PY
+python3 -m json.tool "$ROOT/.claude-plugin/plugin.json" >/dev/null
+python3 -m json.tool "$ROOT/.claude-plugin/marketplace.json" >/dev/null
+
 echo "hooks smoke OK"
