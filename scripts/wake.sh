@@ -3,31 +3,36 @@
 # Project Positronic — Polytemporal Cognitive Engram Memory Substrate
 # Copyright (C) 2026 Shing Wong. All Rights Reserved.
 # =====================================================================
-# This program is DUAL-LICENSED. You may redistribute and/or modify it 
-# under the terms of the GNU Affero General Public License as published by the 
-# Free Software Foundation, either version 3 of the License, or (at your 
-# option) any later version.
-#
-# Alternatively, commercial entities, multi-tenant instances, and Managed 
-# Service Providers (MSPs) may utilize this program under a separate, 
-# proprietary Commercial License Waiver issued directly by the copyright 
-# holder, completely exempt from the network-use copyleft restrictions of 
-# the AGPLv3 Section 13.
-#
-# This program is distributed in the hope that it will be useful, but 
-# WITHOUT ANY WARRANTY; without even the implied warranty of 
-# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU 
-# Affero General Public License for more details.
-#
-# You should have received a copy of the GNU Affero General Public License 
-# along with this program. If not, see <https://gnu.org>.
-# =====================================================================
-# SessionStart: wake the brain and print the brief so Claude sees it.
-set -u
-out="$(python3 -m positronic_ai wake --json 2>/dev/null)" || out=""
-if [ -n "$out" ]; then
-  printf '%s\n' "$out"
-else
-  printf 'positronic: wake unavailable (brain not seeded or PAI absent)\n'
-fi
+# SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial
+# SessionStart: wake the brain and emit hookSpecificOutput.additionalContext.
+set -euo pipefail
+python3 - <<'PY' || printf 'positronic: wake unavailable (brain not seeded or PAI absent)\n'
+import json, os, sys
+
+try:
+    data = json.load(sys.stdin)
+except Exception:
+    data = {}
+if not isinstance(data, dict):
+    data = {}
+
+cwd = data.get("cwd")
+proj_dir = cwd if isinstance(cwd, str) and os.path.isdir(cwd) else os.getcwd()
+
+try:
+    from positronic_ai.ops.wake import run as wake_run
+    out = wake_run(proj_dir)
+except Exception:
+    print("positronic: wake unavailable (brain not seeded or PAI absent)")
+    sys.exit(0)
+
+brief = out.get("brief") if isinstance(out, dict) else None
+ctx = brief if isinstance(brief, str) and brief.strip() else json.dumps(out, default=str)
+print(json.dumps({
+    "hookSpecificOutput": {
+        "hookEventName": "SessionStart",
+        "additionalContext": f"positronic brief:\n{ctx}",
+    }
+}))
+PY
 exit 0

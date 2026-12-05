@@ -35,8 +35,8 @@ PAI_URL="git+https://github.com/ShingWong/positronic-agent-interface.git"
 # Step 1: install PAI (best-effort). PAI may already be present, and pip
 # policy differs per platform (PEP-668 on Debian/Ubuntu), so try --user then
 # --break-system-packages and never hard-fail on any of them.
-pip install "$PAI_URL" 2>/dev/null \
-  || pip install --user "$PAI_URL" 2>/dev/null \
+python3 -m pip install "$PAI_URL" 2>/dev/null \
+  || python3 -m pip install --user "$PAI_URL" 2>/dev/null \
   || python3 -m pip install --break-system-packages "$PAI_URL" 2>/dev/null \
   || true
 
@@ -45,23 +45,32 @@ pip install "$PAI_URL" 2>/dev/null \
 # stable location, NOT via "$0": under the curl-pipe one-liner "$0" is "bash",
 # so dirname "$0" resolves to the user's CWD (which has no plugin.json).
 # CLAUDE_PLUGIN_ROOT overrides the location for local dev (used as-is).
-PLUGIN_DIR="${CLAUDE_PLUGIN_ROOT:-$HOME/.local/share/positronic/claude-code-plugin}"
+INSTALL_ROOT="${POSITRONIC_HOME:-$HOME/.local/share/positronic}"
+PLUGIN_DIR="${CLAUDE_PLUGIN_ROOT:-$INSTALL_ROOT/claude-code-plugin}"
 
 if [ -z "${CLAUDE_PLUGIN_ROOT:-}" ]; then
   if [ ! -f "$PLUGIN_DIR/.claude-plugin/plugin.json" ]; then
+    mkdir -p "$(dirname "$PLUGIN_DIR")"
     if ! git clone --depth 1 https://github.com/ShingWong/positronic-claude-code-plugin.git "$PLUGIN_DIR"; then
-      echo "positronic: warning — could not clone the plugin to $PLUGIN_DIR (network?). Hooks will not load." >&2
+      echo "positronic: error — could not clone the plugin to $PLUGIN_DIR (network?)." >&2
+      exit 1
     fi
   fi
 fi
 
-# Real-path guard: a missing/broken plugin must never report silent success.
+# Real-path guard: never create a dangling symlink if plugin.json is absent.
 if [ ! -f "$PLUGIN_DIR/.claude-plugin/plugin.json" ]; then
-  echo "positronic: warning — no plugin found at $PLUGIN_DIR (missing .claude-plugin/plugin.json). Hooks will not load." >&2
+  echo "positronic: error — no plugin found at $PLUGIN_DIR (missing .claude-plugin/plugin.json)." >&2
+  exit 1
 fi
 
 mkdir -p "$HOME/.claude/skills"
-ln -sfn "$PLUGIN_DIR" "$HOME/.claude/skills/positronic"
+LINK="$HOME/.claude/skills/positronic"
+if [ -d "$LINK" ] && [ ! -L "$LINK" ]; then
+  echo "positronic: error — $LINK is an existing directory (not a symlink); move or remove it and re-run." >&2
+  exit 1
+fi
+ln -sfn "$PLUGIN_DIR" "$LINK"
 
 # Step 3: verify PAI is callable (non-fatal — warn and continue).
 if python3 -m positronic_ai info --json; then

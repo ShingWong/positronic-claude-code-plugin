@@ -3,54 +3,56 @@
 # Project Positronic — Polytemporal Cognitive Engram Memory Substrate
 # Copyright (C) 2026 Shing Wong. All Rights Reserved.
 # =====================================================================
-# This program is DUAL-LICENSED. You may redistribute and/or modify it 
-# under the terms of the GNU Affero General Public License as published by the 
-# Free Software Foundation, either version 3 of the License, or (at your 
-# option) any later version.
-#
-# Alternatively, commercial entities, multi-tenant instances, and Managed 
-# Service Providers (MSPs) may utilize this program under a separate, 
-# proprietary Commercial License Waiver issued directly by the copyright 
-# holder, completely exempt from the network-use copyleft restrictions of 
-# the AGPLv3 Section 13.
-#
-# This program is distributed in the hope that it will be useful, but 
-# WITHOUT ANY WARRANTY; without even the implied warranty of 
-# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU 
-# Affero General Public License for more details.
-#
-# You should have received a copy of the GNU Affero General Public License 
-# along with this program. If not, see <https://gnu.org>.
-# =====================================================================
-# PreCompact: prune the episode then record a content-carrying consolidation
-# marker composed from engram's own anchors + object graph (reuse, no new
-# verb). Falls back to the bare marker when the span has no anchors.
-set -u
-python3 -m positronic_ai prune --json >/dev/null 2>&1 || true
-payload="$(python3 - <<'PY'
-import json, subprocess
+# SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial
+# PreCompact: prune the brain then record a content-carrying consolidation
+# marker composed from engram's own anchors + object graph.
+set -euo pipefail
+python3 - <<'PY' >/dev/null 2>&1 || true
+import json, os, sys
 
-def q(sql):
-    r = subprocess.run(["python3", "-m", "positronic_ai", "query", "--sql", sql, "--json"],
-                       capture_output=True, text=True)
-    try:
-        return json.loads(r.stdout)
-    except Exception:
-        return {}
+try:
+    data = json.load(sys.stdin)
+except Exception:
+    data = {}
+if not isinstance(data, dict):
+    data = {}
 
-anchors = q("SELECT json_extract(features_json,'$.body_text') t FROM episode WHERE is_anchor=1 AND kind='message' ORDER BY tau DESC LIMIT 4")
-objs = q("SELECT canonical_name FROM object ORDER BY COALESCE(last_seen_tau,first_seen_tau) DESC LIMIT 8")
-frags = [r.get("t") for r in anchors.get("results", []) if r.get("t")]
-names = [r.get("canonical_name") for r in objs.get("results", []) if r.get("canonical_name")]
+cwd = data.get("cwd")
+proj_dir = cwd if isinstance(cwd, str) and os.path.isdir(cwd) else os.getcwd()
+
+from positronic_ai.config import load_config
+from positronic_ai.ops.consolidate import run as consolidate_run
+from positronic_ai.ops.prune import run as prune_run
+from positronic_ai.ops.query import run as query_run
+
+cfg = load_config(proj_dir)
+if cfg.get("live") is False or not (cfg.get("brains") or {}):
+    sys.exit(0)
+
+try:
+    prune_run(proj_dir)
+except Exception:
+    pass
+
+anchors = query_run(
+    proj_dir,
+    sql="SELECT json_extract(features_json,'$.body_text') t FROM episode WHERE is_anchor=1 AND kind='message' ORDER BY tau DESC LIMIT 4",
+)
+objs = query_run(
+    proj_dir,
+    sql="SELECT canonical_name FROM object ORDER BY COALESCE(last_seen_tau,first_seen_tau) DESC LIMIT 8",
+)
+frags = [r.get("t") for r in (anchors.get("results") or []) if isinstance(r.get("t"), str) and r.get("t").strip()]
+names = [r.get("canonical_name") for r in (objs.get("results") or []) if isinstance(r.get("canonical_name"), str) and r.get("canonical_name").strip()]
 if not frags:
-    print("session compacted")
+    marker = "session compacted"
 else:
-    text = " | ".join(frags[:4])
+    marker = " | ".join(frags[:4])
     if names:
-        text += " objects: " + ", ".join(names[:8])
-    print(text[:1000])
+        marker += " objects: " + ", ".join(names[:8])
+    marker = marker[:1000]
+
+if marker:
+    consolidate_run(proj_dir, marker, arousal=0.3)
 PY
-)"
-if [ -n "$payload" ]; then
-  python3 -m positronic_ai consolidate "$payload" --arousal 0.3 >/dev/null 2>&1 || true
-fi
+exit 0

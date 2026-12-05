@@ -1,3 +1,9 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial
 # PII: never commit brain state
 .positronic/
+*.db
+*.db-wal
+*.db-shm
+.env
+__pycache__/
+*.log

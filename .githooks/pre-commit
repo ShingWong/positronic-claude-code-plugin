@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+set -euo pipefail
+BLOCK_FILES="brain_henry/state|memory\.db|\.db(-wal|-shm)?$|people\.json|kairos_brain\.py|index\.jsonl|datasets/|\.positronic/"
+blocked=$(git diff --cached --name-only 2>/dev/null | grep -E "$BLOCK_FILES" || true)
+if [ -n "$blocked" ]; then
+  echo "BLOCKED (filename): $blocked" >&2
+  exit 1
+fi
+if git diff --cached -- . ":(exclude).githooks" 2>/dev/null | grep -q "henry@"; then
+  echo "BLOCKED (content henry@)" >&2
+  exit 1
+fi
+exit 0

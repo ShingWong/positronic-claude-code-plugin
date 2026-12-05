@@ -20,7 +20,7 @@ failure so Claude Code is never blocked.
 |-------------------|---------------------|---------------------------------------------------------------------|
 | `SessionStart`    | `scripts/wake.sh`   | `positronic_ai wake --json` — prints the brief to stdout            |
 | `SessionStart`    | `scripts/remind.sh` | compact-mode reminder (matcher `compact`)                          |
-| `UserPromptSubmit`| `scripts/ingest.sh` | extracts `prompt` → `positronic_ai ingest ... --role user --dedup`   |
+| `UserPromptSubmit`| `scripts/ingest.sh` | extracts `prompt` when `capture_user` is enabled → `positronic_ai ingest ... --role user --dedup` (honors `live: false`) |
 | `PreCompact`      | `scripts/compact.sh`| `positronic_ai prune --json` + `consolidate "session compacted"`     |
 | `Stop`            | `scripts/stop.sh`   | `positronic_ai ingest "last_assistant_message" --role assistant` (falls back to a `consolidate "turn boundary"` marker when the payload has no text) |
 | `SubagentStop`    | `scripts/subagent_stop.sh` | ingests the subagent's `last_assistant_message` (role=assistant, `[agent_type]` prefix) |

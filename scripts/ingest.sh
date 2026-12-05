@@ -3,30 +3,35 @@
 # Project Positronic — Polytemporal Cognitive Engram Memory Substrate
 # Copyright (C) 2026 Shing Wong. All Rights Reserved.
 # =====================================================================
-# This program is DUAL-LICENSED. You may redistribute and/or modify it 
-# under the terms of the GNU Affero General Public License as published by the 
-# Free Software Foundation, either version 3 of the License, or (at your 
-# option) any later version.
-#
-# Alternatively, commercial entities, multi-tenant instances, and Managed 
-# Service Providers (MSPs) may utilize this program under a separate, 
-# proprietary Commercial License Waiver issued directly by the copyright 
-# holder, completely exempt from the network-use copyleft restrictions of 
-# the AGPLv3 Section 13.
-#
-# This program is distributed in the hope that it will be useful, but 
-# WITHOUT ANY WARRANTY; without even the implied warranty of 
-# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU 
-# Affero General Public License for more details.
-#
-# You should have received a copy of the GNU Affero General Public License 
-# along with this program. If not, see <https://gnu.org>.
-# =====================================================================
-set -u
-payload="$(cat)"
-prompt="$(printf '%s' "$payload" | python3 -c 'import sys,json
-try: print(json.load(sys.stdin).get("prompt",""))
-except Exception: print("")' 2>/dev/null)"
-if [ -n "${prompt:-}" ]; then
-  python3 -m positronic_ai ingest "$prompt" --arousal 0.5 --dedup --role user >/dev/null 2>&1 || true
-fi
+# SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial
+# UserPromptSubmit: ingest the user prompt when live=true and capture_user=true.
+set -euo pipefail
+python3 - <<'PY' >/dev/null 2>&1 || true
+import json, os, sys
+
+try:
+    data = json.load(sys.stdin)
+except Exception:
+    sys.exit(0)
+if not isinstance(data, dict):
+    sys.exit(0)
+
+prompt = data.get("prompt")
+if not isinstance(prompt, str) or not prompt.strip():
+    sys.exit(0)
+text = prompt.strip()[:4000]
+
+cwd = data.get("cwd")
+proj_dir = cwd if isinstance(cwd, str) and os.path.isdir(cwd) else os.getcwd()
+
+from positronic_ai.config import load_config
+from positronic_ai.ops.ingest import run as ingest_run
+
+cfg = load_config(proj_dir)
+if cfg.get("live") is False or cfg.get("capture_user") is not True:
+    sys.exit(0)
+if not (cfg.get("brains") or {}):
+    sys.exit(0)
+ingest_run(proj_dir, text, arousal=0.5, dedup=True, role="user")
+PY
+exit 0
